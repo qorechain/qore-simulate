@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QORECHAIN Simulator</title>
+<style>
+  :root {
+    --bg: #0b1430; --panel: #111d40; --panel2: #16244f; --line: #24356a; --text: #e6ecff; --muted: #9aa8d6;
+    --ok: #3ddc97; --bad: #ff6b81; --warn: #ffc857; --info: #7cb8ff; --accent: #6c8cff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
+  .wordmark { font-size: 18px; letter-spacing: .04em; } .wordmark b { font-weight: 800; } .wordmark span { font-weight: 400; }
+  header .sub { color: var(--muted); }
+  header .net { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  nav { display: flex; gap: 4px; padding: 0 24px; border-bottom: 1px solid var(--line); }
+  nav button { background: none; border: 0; color: var(--muted); padding: 12px 14px; cursor: pointer; font: inherit; border-bottom: 2px solid transparent; }
+  nav button.on { color: var(--text); border-bottom-color: var(--accent); }
+  main { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 20px; padding: 20px 24px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  form, .out { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  label { display: block; color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
+  input, textarea, select { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 12px var(--mono); }
+  textarea { min-height: 70px; resize: vertical; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .go { margin-top: 14px; width: 100%; padding: 10px; border: 0; border-radius: 999px; color: #fff; font-weight: 600; cursor: pointer; background: linear-gradient(90deg, #5b6cff, #8a5bff); }
+  .go[disabled] { opacity: .6; cursor: wait; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .out { min-height: 300px; overflow: auto; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 12px; letter-spacing: .03em; }
+  .b-ok { background: rgba(61,220,151,.15); color: var(--ok); } .b-bad { background: rgba(255,107,129,.15); color: var(--bad); } .b-warn { background: rgba(255,200,87,.15); color: var(--warn); }
+  h3 { margin: 18px 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  h3 .hint { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
+  .kv { display: grid; grid-template-columns: 170px 1fr; gap: 4px 12px; font-size: 13px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .mono { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+  .gasbar { position: relative; height: 14px; background: var(--panel2); border-radius: 7px; margin: 8px 0 4px; overflow: hidden; }
+  .gasbar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
+  .gasbar .mark { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--warn); }
+  .legend { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+  details { border-left: 1px solid var(--line); margin-left: 8px; padding-left: 10px; }
+  summary { cursor: pointer; padding: 3px 0; font-family: var(--mono); font-size: 12px; list-style: none; }
+  summary::before { content: "▸ "; color: var(--muted); } details[open] > summary::before { content: "▾ "; }
+  .frame-err { color: var(--bad); } .frame-pc { color: var(--warn); } .ret { color: var(--ok); }
+  .ev { font-family: var(--mono); font-size: 12px; color: var(--info); padding: 2px 0 2px 16px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; } td, th { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; } th { color: var(--muted); font-weight: 500; }
+  .note { padding: 6px 10px; border-radius: 8px; margin: 4px 0; font-size: 13px; }
+  .n-error { background: rgba(255,107,129,.12); } .n-warn { background: rgba(255,200,87,.10); } .n-info { background: rgba(124,184,255,.08); }
+  .chk { display: grid; grid-template-columns: 54px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .yes { color: var(--ok); font-weight: 700; } .no { color: var(--bad); font-weight: 700; } .na { color: var(--muted); }
+  .err { color: var(--bad); white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wordmark"><b>QORE</b><span>CHAIN</span></div>
+  <div class="sub">Transaction simulator and debugger</div>
+  <div class="net" id="net"></div>
+</header>
+<nav id="tabs">
+  <button data-t="evmsim" class="on">EVM simulate</button>
+  <button data-t="evmtx">EVM tx by hash</button>
+  <button data-t="native">Native simulate</button>
+  <button data-t="nativetx">Native tx by hash</button>
+  <button data-t="caps">Node capabilities</button>
+</nav>
+<main>
+  <div>
+    <form id="f-evmsim">
+      <label>From (optional; needed for estimateGas sender checks)</label><input name="from" placeholder="0x...">
+      <label>To</label><input name="to" placeholder="0x... (empty for a deploy)">
+      <div class="row"><div><label>Function (from ABI)</label><input name="fn" placeholder="route"></div><div><label>Args (JSON array)</label><input name="args" placeholder="[3]"></div></div>
+      <label>or raw calldata / init code</label><input name="data" placeholder="0x...">
+      <div class="row"><div><label>Value (wei)</label><input name="value" placeholder="0"></div><div><label>Gas limit (optional)</label><input name="gas" placeholder="auto"></div></div>
+      <div class="row"><div><label>Block</label><input name="block" placeholder="latest"></div><div><label>Trace</label><select name="trace"><option>auto</option><option>fork</option><option>node</option><option>none</option></select></div></div>
+      <label>State overrides (eth_call format, JSON)</label><textarea name="overrides" placeholder='{"0xabc...": {"balance": "0x...", "stateDiff": {"0xslot": "0xvalue"}}}'></textarea>
+      <label>ABI (JSON array or a Foundry / Hardhat artifact)</label><textarea name="abi" placeholder="[...]"></textarea>
+      <button class="go">Simulate</button>
+      <div class="hint">Nothing is signed or sent. The node answers success, revert and return data; the call tree and state changes come from the node's debug tracer when an endpoint serves it, else from a local fork.</div>
+    </form>
+    <form id="f-evmtx" hidden>
+      <label>EVM tx hash</label><input name="hash" placeholder="0x...">
+      <label>ABI (optional)</label><textarea name="abi" placeholder="[...]"></textarea>
+      <button class="go">Trace</button>
+    </form>
+    <form id="f-native" hidden>
+      <label>Signed or unsigned tx bytes (base64 or hex)</label><textarea name="txBytes" placeholder="CpQBCo..."></textarea>
+      <div class="hint">or build an unsigned tx:</div>
+      <label>Signer (qor1...)</label><input name="signer">
+      <label>Messages (JSON array of { typeUrl, value })</label><textarea name="messages" placeholder='[{"typeUrl":"/cosmos.bank.v1beta1.MsgSend","value":{"fromAddress":"qor1...","toAddress":"qor1...","amount":[{"denom":"uqor","amount":"1"}]}}]'></textarea>
+      <div class="row"><div><label>Gas limit (optional)</label><input name="gas"></div><div><label>Fee uqor (optional)</label><input name="fee"></div></div>
+      <button class="go">Simulate</button>
+      <div class="hint">The UI takes no keys. Sign with your wallet or the SDK, then paste the bytes here to check them before broadcasting.</div>
+    </form>
+    <form id="f-nativetx" hidden>
+      <label>Native tx hash</label><input name="hash">
+      <button class="go">Look up</button>
+    </form>
+    <form id="f-caps" hidden>
+      <button class="go">Probe the node</button>
+      <div class="hint">Checks which debug, trace and simulation methods the node serves, its gas ceilings, and what node configuration would enable what is missing.</div>
+    </form>
+  </div>
+  <div class="out" id="out"><div class="hint">Results appear here.</div></div>
+</main>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const num = (n) => (n === null || n === undefined ? "?" : Number(n).toLocaleString("en-US"));
+let tab = "evmsim";
+document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
+  tab = b.dataset.t;
+  document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll("form").forEach((f) => (f.hidden = f.id !== `f-${tab}`));
+});
+const routes = { evmsim: "/api/evm/simulate", evmtx: "/api/evm/tx", native: "/api/native/simulate", nativetx: "/api/native/tx" };
+document.querySelectorAll("form").forEach((f) => f.onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = $(".go", f); btn.disabled = true; $("#out").innerHTML = '<div class="hint">Working... (a local fork takes a few seconds to start)</div>';
+  try {
+    const id = f.id.slice(2);
+    const body = Object.fromEntries(new FormData(f).entries());
+    const res = id === "caps" ? await fetch("/api/caps") : await fetch(routes[id], { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const r = await res.json();
+    if (r.error) throw new Error(r.error);
+    $("#out").innerHTML = id === "caps" ? caps(r) : id === "evmsim" ? evmSim(r) : id === "evmtx" ? evmTx(r) : id === "native" ? nativeSim(r) : nativeTx(r);
+  } catch (err) { $("#out").innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+  btn.disabled = false;
+});
+function badge(s) {
+  const good = ["success", "ok", "success_above_node_cap"].includes(s);
+  const warn = ["would_be_refused", "success_above_node_cap"].includes(s);
+  return `<span class="badge ${good && !warn ? "b-ok" : warn ? "b-warn" : "b-bad"}">${esc(s.replace(/_/g, " ").toUpperCase())}</span>`;
+}
+function notes(list) { return (list ?? []).map((n) => `<div class="note n-${n.level}">${esc(n.text)}</div>`).join(""); }
+function gasBar(used, cap, nodeCap) {
+  if (!used) return "";
+  const pct = Math.min(100, (Number(used) / Number(cap)) * 100);
+  const mk = nodeCap ? (Number(nodeCap) / Number(cap)) * 100 : null;
+  return `<div class="gasbar"><div class="fill" style="width:${pct}%"></div>${mk ? `<div class="mark" style="left:${mk}%" title="node eth_call ceiling"></div>` : ""}</div>
+    <div class="legend"><span>${num(used)} gas (${pct.toFixed(2)}% of the per-tx cap)</span><span>${mk ? `node ceiling ${num(nodeCap)} | ` : ""}cap ${num(cap)}</span></div>`;
+}
+function args(a) { return (a ?? []).map((x) => `${esc(x.name)}=${esc(typeof x.value === "string" ? x.value : JSON.stringify(x.value))}`).join(", "); }
+function frame(n) {
+  const fn = n.call?.function ? `${esc(n.call.name)}(${args(n.call.args)})` : n.type.startsWith("CREATE") ? "constructor" : n.call?.selector ? `selector ${esc(n.call.selector)}` : "(no calldata)";
+  const tail = n.error ? `<span class="frame-err"> REVERT: ${esc(n.revert?.reason ?? n.error)}</span>` : n.returns ? `<span class="ret"> -> ${esc(n.returns.map((r) => r.value).join(", "))}</span>` : "";
+  const head = `${esc(n.type)} <span class="${n.precompile ? "frame-pc" : ""}">${esc(n.to ?? "(new contract)")}</span> ${fn}${n.value !== "0" ? ` value=${esc(n.value)}` : ""} <span class="na">gas ${num(n.gasUsed)}</span>${n.precompile ? ' <span class="frame-pc">[precompile]</span>' : ""}${tail}`;
+  const evs = n.logs.map((l) => `<div class="ev">event ${l.name ? `${esc(l.name)}(${args(l.args)})` : esc(l.topics?.[0])}</div>`).join("");
+  return `<details open><summary>${head}</summary>${evs}${n.calls.map(frame).join("")}</details>`;
+}
+function events(list) {
+  if (!list?.length) return '<div class="hint">none</div>';
+  return `<table><tr><th>emitter</th><th>event</th></tr>${list.map((e) => `<tr><td class="mono">${esc(e.address)}</td><td class="mono">${e.name ? `${esc(e.name)}(${args(e.args)})` : `topic0 ${esc(e.topics?.[0])}`}</td></tr>`).join("")}</table>`;
+}
+function stateDiff(d) {
+  if (!d?.post) return '<div class="hint">none</div>';
+  const rows = [];
+  for (const [a, post] of Object.entries(d.post)) {
+    const pre = d.pre?.[a] ?? {};
+    for (const [k, v] of Object.entries(post.storage ?? {})) rows.push([a, `slot ${k}`, pre.storage?.[k] ?? "0x0", v]);
+    if (post.balance && post.balance !== pre.balance) rows.push([a, "balance", pre.balance ?? "0x0", post.balance]);
+  }
+  return rows.length ? `<table><tr><th>account</th><th>what</th><th>before</th><th>after</th></tr>${rows.map((r) => `<tr>${r.map((c) => `<td class="mono">${esc(c)}</td>`).join("")}</tr>`).join("")}</table>` : '<div class="hint">none</div>';
+}
+function evmSim(r) {
+  const g = r.gas;
+  return `${badge(r.status)} <span class="hint">block ${r.block}</span>
+  ${r.revert ? `<h3>Revert</h3><div class="note n-error"><b>${esc(r.revert.reason)}</b>${r.revertFrame ? `<br><span class="hint">raised in ${esc(r.revertFrame.function ?? "?")} at ${esc(r.revertFrame.to)}</span>` : ""}</div>` : ""}
+  <h3>Gas</h3>${gasBar(g.used ?? g.usedUntilRevert, g.txCap, g.nodeCallCap)}
+  <div class="kv">${g.used ? `<div>used</div><div>${num(g.used)} ${g.method ? `<span class="hint">(${esc(g.method)})</span>` : ""}</div>` : ""}
+  ${g.usedUntilRevert ? `<div>used until revert</div><div>${num(g.usedUntilRevert)}</div>` : ""}
+  ${g.recommendedLimit ? `<div>suggested limit</div><div>${num(g.recommendedLimit)} (charged ${num(g.chargedAtRecommended)})</div>` : ""}
+  <div>return data</div><div class="mono">${esc(r.node.returnData ?? r.node.message ?? "")}</div></div>
+  ${r.trace ? `<h3>Call tree <span class="hint">${r.trace.source === "fork" ? "local fork" : r.trace.source === "node-rest" ? "node REST trace" : "node debug trace" + (r.trace.eventsSource === "fork" ? ", events from the local fork" : "")}: ${esc(r.trace.consistency?.text ?? "")}</span></h3>${frame(r.trace.root)}
+  <h3>Events</h3>${events(r.trace.events)}<h3>State changes</h3>${stateDiff(r.trace.stateDiff)}` : ""}
+  <h3>Notes</h3>${notes(r.findings)}`;
+}
+function evmTx(r) {
+  return `${badge(r.status)} <span class="hint">block ${r.block}</span>
+  <div class="kv" style="margin-top:10px"><div>from / to</div><div class="mono">${esc(r.from)} -> ${esc(r.to ?? "(create)")}</div>
+  <div>call</div><div class="mono">${r.call?.function ? `${esc(r.call.name)}(${args(r.call.args)})` : esc(r.call?.selector ?? "")}</div>
+  <div>gas</div><div>limit ${num(r.gas.limit)}, charged ${num(r.gas.charged)}${r.gas.executed ? `, executed ${num(r.gas.executed)}` : ""}</div></div>
+  ${gasBar(r.gas.charged, r.gas.txCap)}
+  ${r.revert ? `<h3>Revert</h3><div class="note n-error"><b>${esc(r.revert.reason)}</b> <span class="hint">(${esc(r.revert.source)})</span></div>` : ""}
+  <h3>Events (receipt)</h3>${events(r.events)}
+  ${r.trace ? `<h3>Call tree <span class="hint">${esc(r.trace.consistency?.text ?? "")}</span></h3>${frame(r.trace.root)}<h3>State changes</h3>${stateDiff(r.trace.stateDiff)}` : ""}
+  <h3>Notes</h3>${notes(r.findings)}`;
+}
+function nativeSim(r) {
+  return `${badge(r.status)} <span class="hint">${esc(r.built)}</span>
+  <div class="kv" style="margin-top:10px"><div>signer</div><div class="mono">${esc(r.signer ?? "?")}</div>
+  <div>messages</div><div class="mono">${r.messages.map((m) => esc(m.typeUrl)).join("<br>")}</div>
+  <div>hybrid signature</div><div>${r.hybridExtension ? `yes, ${r.hybridExtension.signatureBytes}-byte ML-DSA-87` : "no"}</div>
+  <div>PQC key registered</div><div>${r.pqc ? r.pqc.registered : "?"} <span class="hint">(sign-bytes ${esc(r.pqc?.signBytes ?? "?")})</span></div>
+  ${r.simulation ? `<div>gas used</div><div>${num(r.simulation.gasUsed)}</div>` : ""}
+  ${r.recommended ? `<div>suggested</div><div>gas ${num(r.recommended.gasLimit)}, fee ${num(r.recommended.feeUqor)} uqor</div>` : ""}</div>
+  ${r.failure ? `<h3>Failure in simulation</h3><div class="note n-error"><b>${esc(r.failure.codespace)} code ${r.failure.code}${r.failure.title ? `: ${esc(r.failure.title)}` : ""}</b><br>${esc(r.failure.reason)}${r.failure.hint ? `<br><span class="hint">${esc(r.failure.hint)}</span>` : ""}</div>` : ""}
+  <h3>Preflight <span class="hint">checks the node's Simulate does not run</span></h3>
+  ${r.preflight.map((c) => `<div class="chk"><div class="${c.ok === true ? "yes" : c.ok === false ? "no" : "na"}">${c.ok === true ? "OK" : c.ok === false ? "FAIL" : "-"}</div><div><b>${esc(c.id)}</b>: ${esc(c.text)}${c.predicted ? `<br><span class="frame-err">broadcast would be refused: ${esc(c.predicted.codespace)} code ${c.predicted.code}${c.predicted.title ? ` (${esc(c.predicted.title)})` : ""}</span>${c.predicted.hint ? `<br><span class="hint">${esc(c.predicted.hint)}</span>` : ""}` : ""}</div></div>`).join("")}
+  ${r.simulation ? `<h3>Events</h3><table>${r.simulation.events.map((e) => `<tr><td class="mono">${esc(e.type)}</td><td class="mono">${esc(Object.entries(e.attributes).map(([k, v]) => `${k}=${v}`).join("  "))}</td></tr>`).join("")}</table>` : ""}`;
+}
+function nativeTx(r) {
+  if (!r.found) return `<span class="badge b-warn">NOT FOUND</span><p>${esc(r.note)}</p>`;
+  return `${badge(r.status)} <span class="hint">height ${r.height}</span>
+  <div class="kv" style="margin-top:10px"><div>messages</div><div class="mono">${r.messages.map(esc).join("<br>")}</div><div>gas</div><div>wanted ${num(r.gas.wanted)}, used ${num(r.gas.used)}</div></div>
+  ${r.failure ? `<h3>Failure</h3><div class="note n-error"><b>${esc(r.failure.codespace)} code ${r.failure.code}${r.failure.title ? `: ${esc(r.failure.title)}` : ""}</b><br>${esc(r.failure.reason)}${r.failure.hint ? `<br><span class="hint">${esc(r.failure.hint)}</span>` : ""}</div>` : ""}
+  <h3>Events</h3><table>${r.events.map((e) => `<tr><td class="mono">${esc(e.type)}</td><td class="mono">${esc(Object.entries(e.attributes).map(([k, v]) => `${k}=${v}`).join("  "))}</td></tr>`).join("")}</table>`;
+}
+function caps(c) {
+  return `<div class="hint">${esc(c.network)}: ${esc(c.evmRpc)} and ${esc(c.rest)}, probed ${esc(c.probedAt)}</div>
+  <table><tr><th></th><th>feature</th><th>answer</th></tr>${c.items.map((i) => `<tr><td class="${i.supported ? "yes" : "no"}">${i.supported ? "yes" : "no"}</td><td>${esc(i.label)}</td><td>${esc(i.detail)}${i.ask ? `<br><span class="hint">to enable: ${esc(i.ask)}</span>` : ""}</td></tr>`).join("")}</table>`;
+}
+fetch("/api/caps").then((r) => r.json()).then((c) => { $("#net").textContent = `${c.network} | EVM chain ${c.values?.evmChainId} | head ${c.values?.head}`; }).catch(() => {});
+</script>
+</body>
+</html>

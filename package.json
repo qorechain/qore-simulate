@@ -1,0 +1,57 @@
+{
+  "name": "qore-simulate",
+  "version": "0.1.0",
+  "description": "Transaction simulator and debugger for QoreChain: EVM call trees, events, state changes and revert reasons, and native transaction simulation with a post-quantum preflight.",
+  "keywords": [
+    "qorechain",
+    "simulator",
+    "debugger",
+    "evm",
+    "trace",
+    "call-tree",
+    "post-quantum",
+    "cli"
+  ],
+  "license": "Apache-2.0",
+  "author": "QoreChain Association",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qorechain/qore-simulate.git"
+  },
+  "homepage": "https://github.com/qorechain/qore-simulate#readme",
+  "bugs": {
+    "url": "https://github.com/qorechain/qore-simulate/issues"
+  },
+  "type": "module",
+  "bin": {
+    "qore-sim": "./bin/qore-sim.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "web",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "ui": "node bin/qore-sim.js ui"
+  },
+  "dependencies": {
+    "@cosmjs/proto-signing": "^0.39.0",
+    "@cosmjs/stargate": "^0.39.0",
+    "@noble/curves": "^1.9.7",
+    "@noble/hashes": "^1.8.2",
+    "@qorechain/evm": "^0.17.1",
+    "@qorechain/sdk": "^0.17.1",
+    "cosmjs-types": "^0.11.0",
+    "viem": "^2.21.0"
+  }
+}
