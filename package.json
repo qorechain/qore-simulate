@@ -41,7 +41,7 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.js",
     "ui": "node bin/qore-sim.js ui"
   },
   "dependencies": {
